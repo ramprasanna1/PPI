@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PPI Stock Bias Tracker</title>
+<style>
+  :root{
+    --bg:#0f1115;
+    --panel:#161922;
+    --line:#262b38;
+    --text:#e8eaf0;
+    --muted:#8a90a3;
+    --up:#3ecf8e;
+    --up-dim:#1c3a30;
+    --down:#e8546b;
+    --down-dim:#3a1f26;
+    --accent:#c9862f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
+    padding:20px;
+  }
+  .wrap{max-width:900px;margin:0 auto;}
+  h1{
+    font-size:22px;
+    margin:0 0 4px;
+    letter-spacing:-0.02em;
+  }
+  .sub{
+    color:var(--muted);
+    font-size:13px;
+    margin-bottom:18px;
+  }
+  .summary{
+    display:flex;
+    gap:10px;
+    margin-bottom:20px;
+    flex-wrap:wrap;
+  }
+  .stat{
+    flex:1;
+    min-width:130px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:12px 14px;
+  }
+  .stat .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+  .stat .value{font-size:22px;font-weight:700;margin-top:2px;}
+  .stat.bias .value.up{color:var(--up);}
+  .stat.bias .value.down{color:var(--down);}
+  .stat.bias .value.flat{color:var(--muted);}
+  .note-line{
+    margin-top:6px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--muted);
+  }
+  .note-line.strong{color:var(--up);}
+  .note-line.weak{color:var(--down);}
+
+  .bar{
+    height:10px;
+    border-radius:6px;
+    background:var(--down);
+    overflow:hidden;
+    margin-top:8px;
+    display:flex;
+  }
+  .bar .up-fill{background:var(--up);height:100%;}
+
+  .sector-summary{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));
+    gap:8px;
+    margin-bottom:22px;
+  }
+  .sector-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:9px;
+    padding:10px 12px;
+  }
+  .sector-card .sname{
+    font-size:11px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    margin-bottom:4px;
+  }
+  .sector-card .sresult{
+    font-size:15px;
+    font-weight:700;
+  }
+  .sector-card .sresult.strong{color:var(--up);}
+  .sector-card .sresult.weak{color:var(--down);}
+  .sector-card .sresult.neutral{color:var(--muted);}
+  .sector-card .scount{
+    font-size:11px;
+    color:var(--muted);
+    margin-top:2px;
+  }
+
+  .category{
+    margin-bottom:22px;
+  }
+  .cat-title{
+    font-size:13px;
+    font-weight:700;
+    color:var(--accent);
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    margin:0 0 8px;
+    padding-bottom:6px;
+    border-bottom:1px solid var(--line);
+  }
+  .row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:9px 12px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    margin-bottom:6px;
+  }
+  .row .name{
+    font-size:14px;
+  }
+  .row .ticker{
+    color:var(--muted);
+    font-size:12px;
+    margin-left:6px;
+  }
+  .toggle{
+    display:flex;
+    gap:6px;
+  }
+  .toggle button{
+    width:36px;
+    height:32px;
+    border-radius:7px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--muted);
+    font-size:15px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:all .12s ease;
+  }
+  .toggle button:hover{border-color:var(--accent);}
+  .toggle button.up.active{
+    background:var(--up-dim);
+    border-color:var(--up);
+    color:var(--up);
+  }
+  .toggle button.down.active{
+    background:var(--down-dim);
+    border-color:var(--down);
+    color:var(--down);
+  }
+  .reset{
+    margin-top:20px;
+    background:none;
+    border:1px solid var(--line);
+    color:var(--muted);
+    padding:8px 14px;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:13px;
+  }
+  .reset:hover{border-color:var(--accent);color:var(--accent);}
+  .footnote{
+    color:var(--muted);
+    font-size:11px;
+    margin-top:18px;
+    line-height:1.5;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PPI Stock Bias Tracker</h1>
+  <div class="sub">Mark each producer/raw-material stock ▲ up or ▼ down for today, then check the overall bias below.</div>
+
+  <div class="summary">
+    <div class="stat"><div class="label">Marked</div><div class="value" id="markedCount">0 / 0</div></div>
+    <div class="stat"><div class="label">Up</div><div class="value" style="color:var(--up)" id="upCount">0</div></div>
+    <div class="stat"><div class="label">Down</div><div class="value" style="color:var(--down)" id="downCount">0</div></div>
+    <div class="stat bias"><div class="label">Overall Bias</div><div class="value flat" id="biasValue">—</div><div class="note-line" id="noteLine">Read: —</div></div>
+  </div>
+  <div class="bar"><div class="up-fill" id="barFill" style="width:0%"></div></div>
+
+  <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Sector Strength</div>
+  <div id="sectorSummary" class="sector-summary"></div>
+
+  <div id="categories"></div>
+
+  <button class="reset" onclick="resetAll()">Reset all</button>
+  <div class="footnote">Educational tool only — not investment advice. "Overall Bias" reflects producer-level stocks (raw materials/inputs), not the downstream companies that buy them. A rising PPI often helps these producers but can squeeze companies that use these inputs (autos, builders, appliance makers).</div>
+</div>
+
+<script>
+const data = {
+  "Oil & Energy": [
+    ["ExxonMobil","XOM"],["Chevron","CVX"],["ConocoPhillips","COP"],["Occidental Petroleum","OXY"],
+    ["Schlumberger","SLB"],["Halliburton","HAL"],["Energy Select Sector SPDR","XLE"]
+  ],
+  "Steel & Metals": [
+    ["Nucor Corporation","NUE"],["Steel Dynamics","STLD"],["Cleveland-Cliffs","CLF"],
+    ["United States Steel","X"],["Freeport-McMoRan","FCX"],["Alcoa","AA"],["VanEck Steel ETF","SLX"]
+  ],
+  "Chemicals": [
+    ["Dow Inc.","DOW"],["LyondellBasell","LYB"],["DuPont","DD"],
+    ["Eastman Chemical","EMN"],["Air Products & Chemicals","APD"]
+  ],
+  "Agriculture / Raw Food Inputs": [
+    ["Archer-Daniels-Midland","ADM"],["Bunge Global","BG"],["Corteva","CTVA"],
+    ["Mosaic Company","MOS"],["CF Industries","CF"]
+  ],
+  "Industrial Machinery / Equipment": [
+    ["Caterpillar","CAT"],["Deere & Company","DE"],["Illinois Tool Works","ITW"],["Parker Hannifin","PH"]
+  ],
+  "Freight / Producer Transportation": [
+    ["Union Pacific","UNP"],["Norfolk Southern","NSC"],["J.B. Hunt Transport","JBHT"],["FedEx","FDX"]
+  ],
+  "Construction Materials": [
+    ["Vulcan Materials","VMC"],["Martin Marietta Materials","MLM"],["Builders FirstSource","BLDR"]
+  ]
+};
+
+const stockCategory = {};
+const state = {};
+let totalStocks = 0;
+
+const container = document.getElementById('categories');
+Object.entries(data).forEach(([cat, stocks]) => {
+  const catDiv = document.createElement('div');
+  catDiv.className = 'category';
+  const title = document.createElement('div');
+  title.className = 'cat-title';
+  title.textContent = cat;
+  catDiv.appendChild(title);
+
+  stocks.forEach(([name, ticker]) => {
+    totalStocks++;
+    const key = ticker;
+    state[key] = null;
+    stockCategory[key] = cat;
+
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <div class="name">${name}<span class="ticker">${ticker}</span></div>
+      <div class="toggle">
+        <button class="up" data-key="${key}" data-dir="up">▲</button>
+        <button class="down" data-key="${key}" data-dir="down">▼</button>
+      </div>
+    `;
+    catDiv.appendChild(row);
+  });
+  container.appendChild(catDiv);
+});
+
+document.getElementById('markedCount').textContent = `0 / ${totalStocks}`;
+
+container.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const key = btn.dataset.key;
+  const dir = btn.dataset.dir;
+  state[key] = (state[key] === dir) ? null : dir;
+  saveState();
+  render();
+});
+
+const STORAGE_KEY = 'ppi-stock-tracker-state';
+
+function saveState(){
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (err) {
+    console.error('Could not save tracker state:', err);
+  }
+}
+
+function loadState(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      Object.keys(saved).forEach(key => {
+        if (key in state) state[key] = saved[key];
+      });
+    }
+  } catch (err) {
+    // no saved state yet, or read failed — start fresh
+  }
+  render();
+}
+
+function render(){
+  const row = (key) => document.querySelector(`button[data-key="${key}"]`).parentElement.parentElement;
+  Object.keys(state).forEach(key => {
+    const r = row(key);
+    const upBtn = r.querySelector('button.up');
+    const downBtn = r.querySelector('button.down');
+    upBtn.classList.toggle('active', state[key] === 'up');
+    downBtn.classList.toggle('active', state[key] === 'down');
+  });
+
+  const marked = Object.keys(state).filter(k => state[k] !== null);
+  const upCount = marked.filter(k => state[k] === 'up').length;
+  const downCount = marked.filter(k => state[k] === 'down').length;
+
+  document.getElementById('markedCount').textContent = `${marked.length} / ${totalStocks}`;
+  document.getElementById('upCount').textContent = upCount;
+  document.getElementById('downCount').textContent = downCount;
+
+  const biasEl = document.getElementById('biasValue');
+  const barFill = document.getElementById('barFill');
+  const noteEl = document.getElementById('noteLine');
+
+  if (marked.length === 0){
+    biasEl.textContent = '—';
+    biasEl.className = 'value flat';
+    barFill.style.width = '0%';
+    noteEl.textContent = 'Read: —';
+    noteEl.className = 'note-line';
+    renderSectorSummary();
+    return;
+  }
+
+  const upPct = Math.round((upCount / marked.length) * 100);
+  barFill.style.width = upPct + '%';
+
+  if (upCount > downCount){
+    biasEl.textContent = `Strong ${upPct}%`;
+    biasEl.className = 'value up';
+    noteEl.textContent = 'Read: producer costs rising — PPI likely hot';
+    noteEl.className = 'note-line strong';
+  } else if (downCount > upCount){
+    biasEl.textContent = `Weak ${100-upPct}%`;
+    biasEl.className = 'value down';
+    noteEl.textContent = 'Read: producer costs cooling — PPI likely soft';
+    noteEl.className = 'note-line weak';
+  } else {
+    biasEl.textContent = 'Neutral 50/50';
+    biasEl.className = 'value flat';
+    noteEl.textContent = 'Read: mixed / unclear';
+    noteEl.className = 'note-line';
+  }
+
+  renderSectorSummary();
+}
+
+function renderSectorSummary(){
+  const summaryDiv = document.getElementById('sectorSummary');
+  summaryDiv.innerHTML = '';
+  Object.keys(data).forEach(cat => {
+    const keysInCat = Object.keys(stockCategory).filter(k => stockCategory[k] === cat);
+    const markedInCat = keysInCat.filter(k => state[k] !== null);
+    const upInCat = markedInCat.filter(k => state[k] === 'up').length;
+    const downInCat = markedInCat.filter(k => state[k] === 'down').length;
+
+    const card = document.createElement('div');
+    card.className = 'sector-card';
+
+    let resultText = '—';
+    let resultClass = 'neutral';
+    if (markedInCat.length > 0){
+      const pct = Math.round((upInCat / markedInCat.length) * 100);
+      if (upInCat > downInCat){
+        resultText = `Strong ${pct}%`;
+        resultClass = 'strong';
+      } else if (downInCat > upInCat){
+        resultText = `Weak ${100-pct}%`;
+        resultClass = 'weak';
+      } else {
+        resultText = 'Neutral 50/50';
+        resultClass = 'neutral';
+      }
+    }
+
+    card.innerHTML = `
+      <div class="sname">${cat}</div>
+      <div class="sresult ${resultClass}">${resultText}</div>
+      <div class="scount">${markedInCat.length}/${keysInCat.length} marked</div>
+    `;
+    summaryDiv.appendChild(card);
+  });
+}
+
+function resetAll(){
+  Object.keys(state).forEach(k => state[k] = null);
+  saveState();
+  render();
+}
+
+loadState();
+</script>
+</body>
+</html>
